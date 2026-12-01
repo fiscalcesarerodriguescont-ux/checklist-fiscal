@@ -210,7 +210,7 @@ tr.pend-hide{display:none}
 
 <script>
 const MESES=[{k:'2026-06',l:'Jun/26'},{k:'2026-07',l:'Jul/26'},{k:'2026-08',l:'Ago/26'},{k:'2026-09',l:'Set/26'},{k:'2026-10',l:'Out/26'},{k:'2026-11',l:'Nov/26'},{k:'2026-12',l:'Dez/26'}];
-let mesSel='2026-10';
+let mesSel='2026-11';
 // Empresas encerradas: CNPJ → mês início encerramento (formato 'YYYY-MM')
 // CNPJs cuja matriz é o próprio CNPJ (exceções à regra do sufixo 0001)
 const MATRIZ_EXC={'05.952.565/0003-54':1};
@@ -404,7 +404,7 @@ function buildSecao(titulo,itens,labelTxt,labelClass,secClass,grpKey,isGia,ei){
     const obsVal=(ST[obsKey]&&typeof ST[obsKey]==='string')?ST[obsKey]:'';
     return`<tr id="tr_${id}" class="${okCls}${pendHide}">
       <td class="grp-label ${labelClass}">${j===0?labelTxt:''}</td>
-      <td><div class="chk-row"><input type="checkbox" id="${id}"${checked?' checked':''}${window.Recibos&&Recibos.travado(ei,nome,checked)?' disabled title="Anexe o recibo para marcar como feito"':''} onchange="ckRow('${id}','${key}',${ei},this.checked)"><label for="${id}">${nome}${ufTag}${quem}</label>${window.Recibos?Recibos.btn(ei,nome,id,key):''}</div></td>
+      <td><div class="chk-row"><input type="checkbox" id="${id}"${checked?' checked':''}${window.Recibos&&Recibos.travado(ei,nome,checked)?' disabled title="Anexe o recibo para marcar como feito"':''} onchange="ckRow('${id}','${key}',${ei},this.checked)"><label for="${id}">${nome}${ufTag}${quem}</label>${window.Recibos?Recibos.btn(ei,nome,id,key):''}${window.Avisos?Avisos.tag(ei,nome,isGia&&it.uf?it.uf:'',checked):''}</div></td>
       <td><span class="per">${per}</span></td>
       <td onclick="event.stopPropagation()" style="padding:3px 6px"><textarea rows="1" style="width:100%;font-size:10px;border:0.5px solid #e0dcd0;border-radius:4px;background:#fffef9;color:#444;font-family:inherit;resize:none;outline:none;padding:3px 6px;cursor:text;box-sizing:border-box" placeholder="Anotação..." onclick="event.stopPropagation()" oninput="saveObs('${obsKey}',this.value)">${obsVal}</textarea></td>
     </tr>`;
@@ -811,6 +811,167 @@ async function detalhes(ei,tipo,id,key){
 root.Recibos={validar:validar,detectar:detectar,btn:btn,travado:travado,anexar:anexar,detalhes:detalhes,extrairTexto:extrairTexto,MAPA:MAPA,DESLOC:DESLOC,ativo:ativo,nomesBatem:nomesBatem};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.Recibos;
 if(typeof document!=='undefined'&&ativo()){try{if(typeof render==='function')render();}catch(e){}}
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
+/* ===== Avisos de vencimento: pendências por pessoa perto do prazo ===== */
+(function(root){
+'use strict';
+// Feriados e dias sem expediente (YYYY-MM-DD). Atualize todo mês junto com o calendário.
+var FERIADOS={'2026-10-12':1,'2026-11-02':1,'2026-11-15':1,'2026-11-20':1,'2026-12-25':1,'2027-01-01':1};
+// Quantos dias úteis ANTES do vencimento o aviso começa (padrão e exceções por regra)
+var ANTES_PADRAO=1;
+var ANTES={};
+// Prazos por competência (= mês da aba) e regra. Vem do calendário fiscal mensal.
+var PRAZOS={
+ '2026-11':{'DIME':'2026-12-10','ICMS-ST':'2026-12-10','SPED':'2026-12-18','SPED-POSTO':'2026-12-14','EFD-REINF':'2026-12-15','PGDAS-D':'2026-12-21','DAS':'2026-12-21','FUNDOS':'2026-12-21','RET-FED':'2026-12-18','PIS-COFINS':'2026-12-24','IPI':'2026-12-24','SINTEGRA':'2026-12-24','DESTDA':'2026-12-29','MIT':'2026-12-30','DCTFWEB':'2026-12-30','GIA-RS-PR':'2026-12-09','GIA-DEMAIS':'2026-12-16'},
+ '2026-10':{'EFD-CONTRIB':'2026-12-14'}
+};
+var ROTULO={'DIME':'DIME','ICMS-ST':'ICMS-ST','SPED':'SPED Fiscal','SPED-POSTO':'SPED Posto','EFD-REINF':'EFD-Reinf','PGDAS-D':'PGDAS-D','DAS':'DAS','FUNDOS':'Fundos Estaduais','RET-FED':'Retenções Federais','PIS-COFINS':'PIS/COFINS','IPI':'IPI','SINTEGRA':'SINTEGRA','DESTDA':'DeSTDA','MIT':'MIT','DCTFWEB':'DCTFWeb','GIA-RS-PR':'GIA / DIFAL / ST (RS e PR)','GIA-DEMAIS':'Demais GIAs / ST','EFD-CONTRIB':'EFD-Contribuições'};
+var SEMANA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+
+function p2(n){return (n<10?'0':'')+n;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+function paraData(iso){var p=iso.split('-');return new Date(+p[0],+p[1]-1,+p[2],12,0,0);}
+function paraISO(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function hojeISO(){
+ try{var m=/[?&]hoje=(\d{4}-\d{2}-\d{2})/.exec(root.location.search);if(m)return m[1];}catch(e){}
+ return paraISO(new Date());
+}
+function util(iso){var w=paraData(iso).getDay();return w!==0&&w!==6&&!FERIADOS[iso];}
+function soma(iso,n){var d=paraData(iso);d.setDate(d.getDate()+n);return paraISO(d);}
+function diasEntre(a,b){return Math.round((paraData(b)-paraData(a))/86400000);}
+function inicioAviso(venc,antes){var d=venc,n=antes;while(n>0){d=soma(d,-1);if(util(d))n--;}return d;}
+function fmt(iso){var p=iso.split('-');return p[2]+'/'+p[1];}
+
+// regra do prazo para um item do checklist (null = sem prazo definido ainda)
+function regra(e,nome,uf){
+ switch(nome){
+  case 'DIME':return 'DIME';
+  case 'ICMS-ST — recolhimento':return 'ICMS-ST';
+  case 'EFD-ICMS/IPI (SPED)':return /\bPOSTO\b/i.test(e.n)?'SPED-POSTO':'SPED';
+  case 'EFD-Reinf':case 'EFD-Reinf (se houver)':return 'EFD-REINF';
+  case 'PGDAS-D':return 'PGDAS-D';
+  case 'DAS':return 'DAS';
+  case 'Fundos Estaduais (FECOP/FCP)':return 'FUNDOS';
+  case 'Retenções Federais (IRRF/CSRF)':return 'RET-FED';
+  case 'PIS/COFINS':return 'PIS-COFINS';
+  case 'IPI':return 'IPI';
+  case 'SINTEGRA':return 'SINTEGRA';
+  case 'DeSTDA':return 'DESTDA';
+  case 'MIT':return 'MIT';
+  case 'DCTFWeb':case 'DCTFWeb (se retenções)':return 'DCTFWEB';
+  case 'EFD-Contribuições (PIS/COFINS)':return 'EFD-CONTRIB';
+  case 'GIA-ST / DIFAL':return (uf==='RS'||uf==='PR')?'GIA-RS-PR':'GIA-DEMAIS';
+ }
+ return null;
+}
+// situação do prazo para uma data de vencimento: 'vencido' | 'hoje' | 'breve' | null
+function situacao(venc,regraId,hoje){
+ var antes=(ANTES[regraId]!=null)?ANTES[regraId]:ANTES_PADRAO;
+ if(hoje>venc)return 'vencido';
+ if(hoje===venc)return 'hoje';
+ if(hoje>=inicioAviso(venc,antes))return 'breve';
+ return null;
+}
+function textoQuando(venc,hoje,st){
+ var dia=SEMANA[paraData(venc).getDay()]+' '+fmt(venc);
+ if(st==='vencido'){var n=diasEntre(venc,hoje);return 'venceu '+dia+' (há '+n+(n===1?' dia)':' dias)');}
+ if(st==='hoje')return 'vence hoje ('+dia+')';
+ var d=diasEntre(hoje,venc);return 'vence '+(d===1?'amanhã':'em '+d+' dias')+' ('+dia+')';
+}
+
+// calcula as pendências com aviso, para todas as competências com prazo definido
+function calcular(hoje){
+ var saida={}, antigo=mesSel;
+ try{
+  Object.keys(PRAZOS).forEach(function(M){
+   mesSel=M;
+   D.forEach(function(e,ei){
+    if(e.sem_obg)return;
+    if(e.inicio&&M<e.inicio)return;
+    if(isEncerrada(e.c)||isSuspensa(e.c))return;
+    var g=getItens(e), resp=responsavelEfetivo(e);
+    [['o',g.obg,false],['g',g.guias,false],['a',g.gia,true]].forEach(function(t){
+     var grp=t[0],isGia=t[2];
+     filtrarPeriodo(t[1],isGia).forEach(function(it,j){
+      var nome=isGia?it.nome:it[0], uf=isGia?(it.uf||''):'';
+      var r=regra(e,nome,uf); if(!r)return;
+      var venc=PRAZOS[M][r]; if(!venc)return;
+      var k=stKey(ei,grp,j); if(ST[k]&&ST[k].ok)return;
+      var st=situacao(venc,r,hoje); if(!st)return;
+      var id=M+'|'+r;
+      var o=saida[id]||(saida[id]={comp:M,regra:r,rotulo:ROTULO[r]||r,venc:venc,st:st,total:0,porResp:{}});
+      o.total++; o.porResp[resp]=(o.porResp[resp]||0)+1;
+     });
+    });
+   });
+  });
+ }finally{mesSel=antigo;}
+ return Object.keys(saida).map(function(k){return saida[k];}).sort(function(a,b){return a.venc<b.venc?-1:a.venc>b.venc?1:(a.rotulo<b.rotulo?-1:1);});
+}
+
+/* ---------- interface ---------- */
+var _css=false;
+function css(){
+ if(_css)return;_css=true;
+ var s=document.createElement('style');
+ s.textContent='.av-box{margin:8px 12px;border:1px solid #e8d48a;border-radius:8px;background:#fffdf3;font-size:12px;color:#333;overflow:hidden}.av-tit{background:#fff3cd;color:#7a5a00;font-weight:700;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}.av-lin{padding:6px 10px;border-top:1px solid #f1e6b8;line-height:1.9}.av-lin.vencido{background:#fdecee}.av-lin.hoje{background:#fff0e0}.av-st{font-weight:700}.vencido .av-st{color:#842029}.hoje .av-st{color:#a14a00}.breve .av-st{color:#7a5a00}.av-chip{display:inline-block;margin:0 3px;padding:0 7px;border-radius:10px;background:#fff;border:1px solid #d9c98a;cursor:pointer;white-space:nowrap}.av-chip:hover{background:#fff3cd}.av-chip.eu{background:#12305B;color:#fff;border-color:#12305B;font-weight:700}.av-eu{padding:7px 10px;background:#e8f0fb;color:#12305B;font-weight:700;border-top:1px solid #cfdcf0}.vc{font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:5px;white-space:nowrap}.vc-breve{background:#fff3cd;color:#7a5a00;border:1px solid #e8d48a}.vc-hoje{background:#ffe0c2;color:#a14a00;border:1px solid #f0b27a}.vc-vencido{background:#fbe4e6;color:#842029;border:1px solid #e9a3ab}';
+ document.head.appendChild(s);
+}
+var _fechado=false;
+function sincronizado(){var m=document.getElementById('syncMsg');return !!(m&&/Sincronizado/.test(m.textContent));}
+function meuNome(){
+ var n=(typeof nomeUser!=='undefined'&&nomeUser)?norm(nomeUser).split(/\s+/)[0]:'';
+ return n;
+}
+function atualizar(){
+ var lista=document.getElementById('lista');if(!lista)return;
+ var box=document.getElementById('avisosVenc');
+ if(!box){box=document.createElement('div');box.id='avisosVenc';lista.parentNode.insertBefore(box,lista);}
+ if(!sincronizado()){box.innerHTML='';return;}
+ css();
+ var hoje=hojeISO(), av=calcular(hoje);
+ if(!av.length){box.innerHTML='';return;}
+ var eu=meuNome(), minhas=0, nomeEu='';
+ av.forEach(function(a){Object.keys(a.porResp).forEach(function(r){if(eu&&norm(r).split(/\s+/)[0]===eu){minhas+=a.porResp[r];nomeEu=r;}});});
+ var tot=av.reduce(function(s,a){return s+a.total;},0);
+ var h='<div class="av-box"><div class="av-tit" onclick="Avisos.alterna()"><span>⏰ Vencimentos próximos: '+tot+' pendências em '+av.length+' obrigação'+(av.length>1?'ões':'')+'</span><span>'+(_fechado?'▼ mostrar':'▲ ocultar')+'</span></div>';
+ if(!_fechado){
+  if(eu&&minhas)h+='<div class="av-eu">👤 '+esc(nomeEu.split(' ')[0])+', você tem '+minhas+' pendência'+(minhas>1?'s':'')+' com prazo vencendo ou vencido.</div>';
+  av.forEach(function(a){
+   var chips=Object.keys(a.porResp).sort(function(x,y){return a.porResp[y]-a.porResp[x];}).map(function(r){
+    var meu=eu&&norm(r).split(/\s+/)[0]===eu;
+    return '<span class="av-chip'+(meu?' eu':'')+'" onclick="Avisos.ir(\''+a.comp+'\',\''+esc(r).replace(/'/g,'')+'\')" title="Ver as pendências de '+esc(r)+'">'+esc(r.split(' ')[0])+' <b>'+a.porResp[r]+'</b></span>';
+   }).join('');
+   h+='<div class="av-lin '+a.st+'"><span class="av-st">'+esc(a.rotulo)+'</span> <span style="color:#777">(competência '+p2(+a.comp.split('-')[1])+'/'+a.comp.split('-')[0]+')</span> · <span class="av-st">'+esc(textoQuando(a.venc,hoje,a.st))+'</span> · <b>'+a.total+'</b> pendente'+(a.total>1?'s':'')+': '+chips+'</div>';
+  });
+ }
+ box.innerHTML=h+'</div>';
+}
+function alterna(){_fechado=!_fechado;atualizar();}
+function ir(comp,resp){
+ try{setMes(comp);var s=document.getElementById('fResp');if(s){s.value=resp;}filtrar();}catch(e){}
+}
+function tag(ei,nome,uf,checked){
+ if(checked||!sincronizado())return '';
+ var e=D[ei];if(!e)return '';
+ var M=mesSel, P=PRAZOS[M];if(!P)return '';
+ var r=regra(e,nome,uf);if(!r||!P[r])return '';
+ var st=situacao(P[r],r,hojeISO());if(!st)return '';
+ var txt=st==='vencido'?'vencido '+fmt(P[r]):(st==='hoje'?'vence hoje':'vence '+fmt(P[r]));
+ return '<span class="vc vc-'+st+'">'+txt+'</span>';
+}
+
+root.Avisos={calcular:calcular,atualizar:atualizar,alterna:alterna,ir:ir,tag:tag,hojeISO:hojeISO,regra:regra,situacao:situacao,PRAZOS:PRAZOS,FERIADOS:FERIADOS,inicioAviso:inicioAviso};
+if(typeof module!=='undefined'&&module.exports)module.exports=root.Avisos;
+if(typeof document!=='undefined'&&typeof render==='function'){
+ var _r=render;
+ render=function(){var x=_r.apply(this,arguments);try{atualizar();}catch(e){}return x;};
+ try{atualizar();}catch(e){}
+}
 })(typeof window!=='undefined'?window:globalThis);
 
 </script>
