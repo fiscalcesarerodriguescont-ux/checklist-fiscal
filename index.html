@@ -942,6 +942,7 @@ function atualizar(){
    if(!t)return null;var c={};Object.keys(a).forEach(function(k){c[k]=a[k];});c.total=t;c.porResp=pr;return c;}).filter(Boolean);
  }
  if(!av.length){box.innerHTML='';return;}
+ try{popup(av,hoje,coord,eu);}catch(e){}
  av.forEach(function(a){Object.keys(a.porResp).forEach(function(r){if(eu&&norm(r).split(/\s+/)[0]===eu){minhas+=a.porResp[r];nomeEu=r;}});});
  var tot=av.reduce(function(s,a){return s+a.total;},0);
  var h='<div class="av-box"><div class="av-tit" onclick="Avisos.alterna()"><span>⏰ '+(coord?'Vencimentos próximos: ':'Seus vencimentos próximos: ')+tot+' pendências em '+av.length+(av.length>1?' obrigações':' obrigação')+'</span><span>'+(_fechado?'▼ mostrar':'▲ ocultar')+'</span></div>';
@@ -956,6 +957,50 @@ function atualizar(){
   });
  }
  box.innerHTML=h+'</div>';
+}
+var _pop=false;
+function fechaPopup(){var o=document.getElementById('avPopup');if(o)o.parentNode.removeChild(o);}
+function popup(av,hoje,coord,eu){
+ if(_pop||document.getElementById('avPopup'))return;
+ var hj=av.filter(function(a){return a.st==='hoje';});
+ if(!hj.length)return;
+ _pop=true;
+ if(!document.getElementById('avPopCss')){
+  var s=document.createElement('style');s.id='avPopCss';
+  s.textContent='@keyframes avPisca{0%,100%{box-shadow:0 0 0 4px #d32f2f,0 10px 40px rgba(0,0,0,.45);background:#fff}50%{box-shadow:0 0 0 10px #ffb300,0 10px 40px rgba(0,0,0,.45);background:#fff4d6}}@keyframes avTit{0%,100%{opacity:1}50%{opacity:.25}}'+
+   '#avPopup{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}'+
+   '#avPopup .avp{max-width:520px;width:100%;border-radius:12px;padding:18px 20px;font-family:inherit;color:#222;animation:avPisca 1s infinite}'+
+   '#avPopup .avp-t{font-size:20px;font-weight:800;color:#c62828;animation:avTit 1s infinite;margin-bottom:6px}'+
+   '#avPopup .avp-s{font-size:13px;margin-bottom:10px;color:#444}'+
+   '#avPopup .avp-l{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e0b0b0;border-radius:8px;margin-bottom:6px;background:#fff;font-size:13px}'+
+   '#avPopup .avp-l b{color:#c62828}#avPopup button{cursor:pointer;border-radius:6px;border:1px solid #1d2b4f;padding:6px 12px;font-weight:700;font-size:12px}'+
+   '#avPopup .avp-ver{background:#1d2b4f;color:#fff}#avPopup .avp-ok{background:#C8A94A;color:#1a1a1a;border-color:#C8A94A;padding:8px 18px;font-size:13px}'+
+   '@media (prefers-reduced-motion:reduce){#avPopup .avp,#avPopup .avp-t{animation:none}}';
+  document.head.appendChild(s);
+ }
+ var ov=document.createElement('div');ov.id='avPopup';
+ var box=document.createElement('div');box.className='avp';
+ var t=document.createElement('div');t.className='avp-t';t.textContent='⏰ VENCE HOJE!';box.appendChild(t);
+ var tot=hj.reduce(function(x,a){return x+a.total;},0);
+ var sub=document.createElement('div');sub.className='avp-s';
+ sub.textContent=(coord?'Pendências de todos os responsáveis':'Você tem pendências')+' com vencimento hoje ('+fmt(hoje)+'): '+tot+' no total.';
+ box.appendChild(sub);
+ hj.forEach(function(a){
+  var l=document.createElement('div');l.className='avp-l';
+  var tx=document.createElement('span');
+  var nomes=Object.keys(a.porResp).sort(function(x,y){return a.porResp[y]-a.porResp[x];});
+  var det=coord?nomes.map(function(r){return r.split(' ')[0]+' '+a.porResp[r];}).join(' · '):'';
+  tx.innerHTML='<b></b> <span></span>';
+  tx.firstChild.textContent=a.rotulo+' — '+a.total+(a.total>1?' pendentes':' pendente');
+  tx.lastChild.style.color='#666';tx.lastChild.textContent=det?'('+det+')':'';
+  l.appendChild(tx);
+  var b=document.createElement('button');b.className='avp-ver';b.textContent='Ver';
+  b.onclick=function(){fechaPopup();ir(a.comp,coord?'':nomes[0]);};
+  l.appendChild(b);box.appendChild(l);
+ });
+ var ok=document.createElement('button');ok.className='avp-ok';ok.textContent='Entendi';ok.onclick=fechaPopup;
+ var w=document.createElement('div');w.style.textAlign='right';w.style.marginTop='10px';w.appendChild(ok);box.appendChild(w);
+ ov.appendChild(box);document.body.appendChild(ov);
 }
 function alterna(){_fechado=!_fechado;atualizar();}
 function ir(comp,resp){
