@@ -934,11 +934,17 @@ function atualizar(){
  if(!sincronizado()){box.innerHTML='';return;}
  css();
  var hoje=hojeISO(), av=calcular(hoje);
- if(!av.length){box.innerHTML='';return;}
  var eu=meuNome(), minhas=0, nomeEu='';
+ // Coordenadora (Thuane) vê tudo; os demais veem só as próprias pendências
+ var coord=(eu===norm('Thuane').split(/\s+/)[0]);
+ if(!coord){
+  av=av.map(function(a){var pr={},t=0;Object.keys(a.porResp).forEach(function(r){if(eu&&norm(r).split(/\s+/)[0]===eu){pr[r]=a.porResp[r];t+=a.porResp[r];}});
+   if(!t)return null;var c={};Object.keys(a).forEach(function(k){c[k]=a[k];});c.total=t;c.porResp=pr;return c;}).filter(Boolean);
+ }
+ if(!av.length){box.innerHTML='';return;}
  av.forEach(function(a){Object.keys(a.porResp).forEach(function(r){if(eu&&norm(r).split(/\s+/)[0]===eu){minhas+=a.porResp[r];nomeEu=r;}});});
  var tot=av.reduce(function(s,a){return s+a.total;},0);
- var h='<div class="av-box"><div class="av-tit" onclick="Avisos.alterna()"><span>⏰ Vencimentos próximos: '+tot+' pendências em '+av.length+(av.length>1?' obrigações':' obrigação')+'</span><span>'+(_fechado?'▼ mostrar':'▲ ocultar')+'</span></div>';
+ var h='<div class="av-box"><div class="av-tit" onclick="Avisos.alterna()"><span>⏰ '+(coord?'Vencimentos próximos: ':'Seus vencimentos próximos: ')+tot+' pendências em '+av.length+(av.length>1?' obrigações':' obrigação')+'</span><span>'+(_fechado?'▼ mostrar':'▲ ocultar')+'</span></div>';
  if(!_fechado){
   if(eu&&minhas)h+='<div class="av-eu">👤 '+esc(nomeEu.split(' ')[0])+', você tem '+minhas+' pendência'+(minhas>1?'s':'')+' com prazo vencendo ou vencido.</div>';
   av.forEach(function(a){
