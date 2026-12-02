@@ -938,7 +938,7 @@ function atualizar(){
  var eu=meuNome(), minhas=0, nomeEu='';
  av.forEach(function(a){Object.keys(a.porResp).forEach(function(r){if(eu&&norm(r).split(/\s+/)[0]===eu){minhas+=a.porResp[r];nomeEu=r;}});});
  var tot=av.reduce(function(s,a){return s+a.total;},0);
- var h='<div class="av-box"><div class="av-tit" onclick="Avisos.alterna()"><span>⏰ Vencimentos próximos: '+tot+' pendências em '+av.length+' obrigação'+(av.length>1?'ões':'')+'</span><span>'+(_fechado?'▼ mostrar':'▲ ocultar')+'</span></div>';
+ var h='<div class="av-box"><div class="av-tit" onclick="Avisos.alterna()"><span>⏰ Vencimentos próximos: '+tot+' pendências em '+av.length+(av.length>1?' obrigações':' obrigação')+'</span><span>'+(_fechado?'▼ mostrar':'▲ ocultar')+'</span></div>';
  if(!_fechado){
   if(eu&&minhas)h+='<div class="av-eu">👤 '+esc(nomeEu.split(' ')[0])+', você tem '+minhas+' pendência'+(minhas>1?'s':'')+' com prazo vencendo ou vencido.</div>';
   av.forEach(function(a){
