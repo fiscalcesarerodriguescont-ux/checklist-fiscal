@@ -577,6 +577,7 @@ function detectar(T){
  if(/ESCRITURACAO FISCAL DIGITAL\s*-\s*CONTRIBUICOES/.test(T))return 'EFD-CONTRIBUICOES';
  if(/RECIBO DE ENTREGA DE ESCRITURACAO FISCAL DIGITAL/.test(T)&&/SPED FISCAL/.test(T))return 'EFD-ICMS-IPI';
  if(/DOCUMENTO DE ARRECADACAO DO SIMPLES NACIONAL/.test(T)&&/DECLARATORIO/.test(T))return 'PGDAS-D';
+ if(/EXTRATO DO SIMPLES NACIONAL/.test(T)&&/PGDAS-D/.test(T)&&/INFORMACOES DA APURACAO/.test(T))return 'PGDAS-D';
  return null;
 }
 function primeiroCNPJ(T){var c=T.match(CNPJ);return c?so(c[0]):null;}
@@ -632,6 +633,18 @@ var PARSERS={
  },
  'PGDAS-D':function(T){
   var r={},m;
+  if(/EXTRATO DO SIMPLES NACIONAL/.test(T)&&/INFORMACOES DA APURACAO/.test(T)){
+   // modelo "Extrato do Simples Nacional" (apuração do PGDAS-D)
+   r.extrato=true;
+   m=T.match(/CNPJ BASICO:\s*(\d{2}\.\d{3}\.\d{3})/);r.base=m?so(m[1]):null;
+   r.estabs=(T.match(/CNPJ ESTABELECIMENTO:\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g)||[]).map(function(x){return so(x);});
+   m=T.match(/PERIODO DE APURACAO \(PA\):\s*(\d{2})\/(\d{4})/);if(m){r.mm=m[1];r.aa=m[2];}
+   r.retif=!/APURACAO ORIGINAL/.test(T);
+   m=T.match(/INFORMACOES DA APURACAO\s+(\d{17})/);r.recibo=m?m[1]:null;
+   m=T.match(/APURADO EM\s+(\d{2}\/\d{2}\/\d{4}\s+[\d:]+)/);r.data=m?m[1]:null;
+   m=T.match(/NOME EMPRESARIAL:\s*(.+?)\s+DATA DE ABERTURA/);r.nomeDoc=m?m[1]:null;
+   return r;
+  }
   m=T.match(/CNPJ MATRIZ:\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);r.cnpj=m?so(m[1]):null;
   m=T.match(/CNPJ DAS FILIAIS PRESENTES NESTA DECLARACAO:\s*(.*?)\s*2\.\s*APURACAO/);
   r.filiais=m?(m[1].match(CNPJ)||[]).map(so):[];
@@ -650,7 +663,7 @@ function validar(o){
  var T=limpa(o.texto||'');
  if(T.length<60){res.ilegivel=true;res.erros.push('Não consegui ler texto neste PDF (parece escaneado ou imagem).');return res;}
  var tipo=detectar(T);
- if(!tipo){res.erros.push('Não reconheci este PDF como recibo de DCTFWeb, EFD-Contribuições, EFD ICMS/IPI, DIME ou PGDAS-D.');return res;}
+ if(!tipo){res.erros.push('Não reconheci este PDF como recibo de DCTFWeb, EFD-Contribuições, EFD ICMS/IPI, DIME ou PGDAS-D (recibo ou extrato).');return res;}
  if(tipo!==o.tipoEsperado){res.erros.push('Este arquivo é um recibo de '+NOME[tipo]+', mas o item é '+NOME[o.tipoEsperado]+'.');return res;}
  var d=PARSERS[tipo](T);d.tipo=tipo;res.dados=d;
  var cnpjE=so(o.empresa.c);
@@ -663,7 +676,14 @@ function validar(o){
   }else{
    res.erros.push('O nome no recibo ('+d.nomeDoc+') não corresponde à empresa ('+o.empresa.n+').');
   }
- }else if(tipo==='PGDAS-D'){
+ }else if(tipo==='PGDAS-D'&&d.extrato){
+  if(!d.base||d.base!==cnpjE.slice(0,8)){
+   res.erros.push('O CNPJ básico do extrato ('+(d.base?d.base.replace(/(\d{2})(\d{3})(\d{3})/,'$1.$2.$3'):'não encontrado')+') é diferente do da empresa ('+fmtCNPJ(cnpjE).slice(0,10)+').');
+  }else{
+   if((d.estabs||[]).indexOf(cnpjE)<0)res.avisos.push('Este estabelecimento ('+fmtCNPJ(cnpjE)+') não aparece com receita neste extrato.');
+   if(d.recibo)d.recibo=d.recibo+'-'+cnpjE.slice(8,12);
+  }
+}else if(tipo==='PGDAS-D'){
   var lista=[d.cnpj].concat(d.filiais||[]);
   if(lista.indexOf(cnpjE)<0){
    var raiz=d.cnpj&&d.cnpj.slice(0,8)===cnpjE.slice(0,8);
