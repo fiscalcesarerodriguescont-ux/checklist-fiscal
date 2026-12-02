@@ -819,6 +819,7 @@ if(typeof document!=='undefined'&&ativo()){try{if(typeof render==='function')ren
 (function(root){
 'use strict';
 // Feriados e dias sem expediente (YYYY-MM-DD). Atualize todo mês junto com o calendário.
+var POSTOS={'26.218.157/0001-81':1,'00.826.618/0001-05':1,'35.496.688/0001-27':1,'35.496.688/0002-08':1,'04.102.376/0001-68':1,'52.795.856/0001-02':1,'41.348.736/0001-32':1,'52.408.677/0001-67':1,'13.043.429/0001-08':1,'41.306.725/0001-90':1,'10.677.882/0001-88':1,'02.315.421/0001-37':1,'56.087.308/0001-70':1,'77.859.288/0001-89':1,'02.354.988/0001-12':1,'44.621.036/0001-68':1,'80.692.502/0001-60':1,'66.195.558/0001-88':1,'04.825.319/0001-07':1,'35.274.726/0001-05':1,'14.798.787/0001-93':1,'31.575.977/0001-60':1,'31.575.977/0002-41':1,'31.575.977/0003-22':1,'56.909.886/0001-45':1,'30.679.996/0001-74':1,'04.594.712/0001-37':1,'55.314.987/0001-00':1,'53.675.996/0001-00':1,'82.889.213/0001-80':1,'25.080.053/0001-90':1,'65.975.876/0001-07':1,'00.745.841/0001-28':1,'52.589.994/0001-27':1,'41.339.738/0001-65':1};
 var FERIADOS={'2026-10-12':1,'2026-11-02':1,'2026-11-15':1,'2026-11-20':1,'2026-12-25':1,'2027-01-01':1};
 // Quantos dias úteis ANTES do vencimento o aviso começa (padrão e exceções por regra)
 var ANTES_PADRAO=1;
@@ -851,7 +852,7 @@ function regra(e,nome,uf){
  switch(nome){
   case 'DIME':return 'DIME';
   case 'ICMS-ST — recolhimento':return 'ICMS-ST';
-  case 'EFD-ICMS/IPI (SPED)':return /\bPOSTO\b/i.test(e.n)?'SPED-POSTO':'SPED';
+  case 'EFD-ICMS/IPI (SPED)':return POSTOS[e.c]?'SPED-POSTO':'SPED';
   case 'EFD-Reinf':case 'EFD-Reinf (se houver)':return 'EFD-REINF';
   case 'PGDAS-D':return 'PGDAS-D';
   case 'DAS':return 'DAS';
