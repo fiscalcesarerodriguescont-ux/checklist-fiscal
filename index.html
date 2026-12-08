@@ -849,7 +849,7 @@ var ANTES={};
 var PRAZOS={
  '2026-11':{'DIME':'2026-12-10','ICMS-ST':'2026-12-10','SPED':'2026-12-18','SPED-POSTO':'2026-12-14','EFD-REINF':'2026-12-15','PGDAS-D':'2026-12-21','DAS':'2026-12-21','FUNDOS':'2026-12-21','RET-FED':'2026-12-18','PIS-COFINS':'2026-12-24','IPI':'2026-12-24','SINTEGRA':'2026-12-24','DESTDA':'2026-12-29','MIT':'2026-12-30','DCTFWEB':'2026-12-30','GIA-RS-PR':'2026-12-09','GIA-DEMAIS':'2026-12-16','EFD-CONTRIB':'2027-01-15'}
 };
-var ROTULO={'DIME':'DIME','ICMS-ST':'ICMS-ST','SPED':'SPED Fiscal','SPED-POSTO':'SPED Posto','EFD-REINF':'EFD-Reinf','PGDAS-D':'PGDAS-D','DAS':'DAS','FUNDOS':'Fundos Estaduais','RET-FED':'Retenções Federais','PIS-COFINS':'PIS/COFINS','IPI':'IPI','SINTEGRA':'SINTEGRA','DESTDA':'DeSTDA','MIT':'MIT','DCTFWEB':'DCTFWeb','GIA-RS-PR':'GIA / DIFAL / ST (RS e PR)','GIA-DEMAIS':'Demais GIAs / ST','EFD-CONTRIB':'EFD-Contribuições'};
+var ROTULO={'DIME':'DIME','ICMS-ST':'ICMS-ST','SPED':'SPED Fiscal','SPED-POSTO':'SPED Posto','EFD-REINF':'EFD-Reinf','PGDAS-D':'PGDAS-D','DAS':'DAS','FUNDOS':'Fundos Estaduais','RET-FED':'Retenções Federais','PIS-COFINS':'PIS/COFINS','IPI':'IPI','SINTEGRA':'SINTEGRA','DESTDA':'DeSTDA','MIT':'MIT','DCTFWEB':'DCTFWeb','GIA-RS-PR':'GIA (RS e PR)','GIA-DEMAIS':'GIA (demais estados)','EFD-CONTRIB':'EFD-Contribuições'};
 var SEMANA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 
 function p2(n){return (n<10?'0':'')+n;}
@@ -924,14 +924,17 @@ function calcular(hoje){
       var k=stKey(ei,grp,j); if(ST[k]&&ST[k].ok)return;
       var st=situacao(venc,r,hoje); if(!st)return;
       var id=M+'|'+r;
-      var o=saida[id]||(saida[id]={comp:M,regra:r,rotulo:ROTULO[r]||r,venc:venc,st:st,total:0,porResp:{}});
+      var o=saida[id]||(saida[id]={comp:M,regra:r,rotulo:ROTULO[r]||r,venc:venc,st:st,total:0,porResp:{},ufs:{}});
+      if(uf)o.ufs[uf]=1;
       o.total++; o.porResp[resp]=(o.porResp[resp]||0)+1;
      });
     });
    });
   });
  }finally{mesSel=antigo;}
- return Object.keys(saida).map(function(k){return saida[k];}).sort(function(a,b){return a.venc<b.venc?-1:a.venc>b.venc?1:(a.rotulo<b.rotulo?-1:1);});
+ return Object.keys(saida).map(function(k){var o=saida[k];
+  if(/^GIA-/.test(o.regra)){var u=Object.keys(o.ufs).sort();if(u.length)o.rotulo='GIA ('+(u.length>1?u.slice(0,-1).join(', ')+' e '+u[u.length-1]:u[0])+')';}
+  return o;}).sort(function(a,b){return a.venc<b.venc?-1:a.venc>b.venc?1:(a.rotulo<b.rotulo?-1:1);});
 }
 
 /* ---------- interface ---------- */
