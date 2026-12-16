@@ -586,6 +586,7 @@ function detectar(T){
  if(/RECIBO DE ENTREGA DE ESCRITURACAO FISCAL DIGITAL/.test(T)&&/SPED FISCAL/.test(T))return 'EFD-ICMS-IPI';
  if(/DOCUMENTO DE ARRECADACAO DO SIMPLES NACIONAL/.test(T)&&/DECLARATORIO/.test(T))return 'PGDAS-D';
  if(/EXTRATO DO SIMPLES NACIONAL/.test(T)&&/PGDAS-D/.test(T)&&/INFORMACOES DA APURACAO/.test(T))return 'PGDAS-D';
+ if(/RECIBO DE ENTREGA DA APURACAO NO PGDAS-D/.test(T))return 'PGDAS-D';
  return null;
 }
 function primeiroCNPJ(T){var c=T.match(CNPJ);return c?so(c[0]):null;}
@@ -651,6 +652,18 @@ var PARSERS={
    m=T.match(/INFORMACOES DA APURACAO\s+(\d{17})/);r.recibo=m?m[1]:null;
    m=T.match(/APURADO EM\s+(\d{2}\/\d{2}\/\d{4}\s+[\d:]+)/);r.data=m?m[1]:null;
    m=T.match(/NOME EMPRESARIAL:\s*(.+?)\s+DATA DE ABERTURA/);r.nomeDoc=m?m[1]:null;
+   return r;
+  }
+  if(/RECIBO DE ENTREGA DA APURACAO NO PGDAS-D/.test(T)){
+   // modelo "Recibo de Entrega da Apuração no PGDAS-D"
+   r.cnpj=primeiroCNPJ(T);
+   m=T.match(/CNPJ DAS FILIAIS PRESENTES NESTA DECLARACAO\s*(.*?)\s*2\.\s*RESUMO/);
+   r.filiais=m?(m[1].match(CNPJ)||[]).map(so):[];
+   m=T.match(/\b(\d{2})\/(\d{4})\s+(\d{17})\b/);if(m){r.mm=m[1];r.aa=m[2];}
+   r.retif=!/DECLARACAO ORIGINAL/.test(T);
+   m=T.match(/NUMERO DO RECIBO\s*:?\s*(\d[\d.\-]+)/);r.recibo=m?m[1]:null;
+   m=T.match(/(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}:\d{2})/);r.data=m?m[1]:null;
+   m=T.match(/NOME EMPRESARIAL CNPJ DA MATRIZ\s+(.+?)\s+\d{2}\.\d{3}\.\d{3}\//);r.nomeDoc=m?m[1]:null;
    return r;
   }
   m=T.match(/CNPJ MATRIZ:\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);r.cnpj=m?so(m[1]):null;
