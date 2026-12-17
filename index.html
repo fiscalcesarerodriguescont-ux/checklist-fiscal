@@ -326,6 +326,7 @@ function regimeEfetivo(e){
   return e.r;
 }
 
+function soRegistro(e){return responsavelEfetivo(e)==='Grasiele Bona Rodrigues';}
 function responsavelEfetivo(e){
   if(!e.respmud) return e.resp;
   if(Array.isArray(e.respmud)){
@@ -438,7 +439,7 @@ function card(e,i){
   const total=allKeys.length;
   const ok=allKeys.filter(k=>ST[k]&&ST[k].ok).length;
   const pct=total?Math.round(ok/total*100):0;
-  const cardHide=sosPendentes&&pct===100?' style="display:none"':'';
+  const cardHide=sosPendentes&&(pct===100||soRegistro(e))?' style="display:none"':'';
   const cardEnc=isEncerrada(e.c)?' style="opacity:0.6;border-left:4px solid #f5c0c0"':(isSuspensa(e.c)?' style="opacity:0.75;border-left:4px solid #f0d870"':'');
   return`<div class="card" id="card${i}"${cardHide||cardEnc}>
     <div class="hdr" onclick="tog(${i})">
@@ -446,7 +447,7 @@ function card(e,i){
       ${ieEfetiva(e)?'<span class="badge ie-s">IE</span>':'<span class="badge no-ie">Sem IE</span>'}
       <span class="uf-b">${e.u&&e.u!=='nan'?e.u:'—'}</span>
       <div style="flex:1;min-width:0">
-        <div class="nome">${e.n}${isEncerrada(e.c)?'<span class="tag-enc">⛔ Encerrado a partir de '+labelMes(ENCERRADAS[e.c])+'</span>':(isSuspensa(e.c)?'<span class="tag-susp">⏸ Suspensa a partir de '+labelMes(SUSPENSAS[e.c])+'</span>':'')} ${e.sem_obg?'<span class="tag-consultoria">📋 Apenas Consultoria</span>':''} ${e.ret?'<span class="tag-ret">🏗 Guia RET</span>':''} ${tipoUnidade(e)==='F'?'<span class="tag-fil">Filial</span>':(tipoUnidade(e)==='M'?'<span class="tag-mat">Matriz</span>':'')} ${e.ttd?'<span class="tag-ttd">TTD</span>':''}</div>
+        <div class="nome">${e.n}${isEncerrada(e.c)?'<span class="tag-enc">⛔ Encerrado a partir de '+labelMes(ENCERRADAS[e.c])+'</span>':(isSuspensa(e.c)?'<span class="tag-susp">⏸ Suspensa a partir de '+labelMes(SUSPENSAS[e.c])+'</span>':'')} ${e.sem_obg?'<span class="tag-consultoria">📋 Apenas Consultoria</span>':''} ${soRegistro(e)?'<span class="tag-consultoria">📝 Só registro</span>':''} ${e.ret?'<span class="tag-ret">🏗 Guia RET</span>':''} ${tipoUnidade(e)==='F'?'<span class="tag-fil">Filial</span>':(tipoUnidade(e)==='M'?'<span class="tag-mat">Matriz</span>':'')} ${e.ttd?'<span class="tag-ttd">TTD</span>':''}</div>
         <div class="cnpj">${e.c}${ieTag}${im}</div>
         <div class="prog"><div class="prog-bar${pct===100?' completo':''}" style="width:${pct}%"></div></div>
       </div>
@@ -501,6 +502,7 @@ function updateCardProg(ei){
 function updateResumo(){
   let tot=0,ok=0;
   vis.forEach(e=>{
+    if(soRegistro(e))return;
     const ei=D.indexOf(e);
     const keys=getCardKeys(e,ei);
     tot+=keys.length;
@@ -934,6 +936,7 @@ function calcular(hoje){
     if(e.sem_obg)return;
     if(e.inicio&&M<e.inicio)return;
     if(isEncerrada(e.c)||isSuspensa(e.c))return;
+    if(soRegistro(e))return;
     var g=getItens(e), resp=responsavelEfetivo(e);
     [['o',g.obg,false],['g',g.guias,false],['a',g.gia,true]].forEach(function(t){
      var grp=t[0],isGia=t[2];
