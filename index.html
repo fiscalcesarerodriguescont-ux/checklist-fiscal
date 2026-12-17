@@ -383,7 +383,8 @@ function stKey(ei,grp,j){return`${mesSel}|${ei}|${grp}|${j}`;}
 var NAO_FED={'DCTFWeb':1,'EFD-Contribuições (PIS/COFINS)':1,'EFD-Reinf':1,'MIT':1,'PIS/COFINS':1,'Retenções Federais (IRRF/CSRF)':1};
 var IE_ITENS={'ICMS':1,'IPI':1,'EFD-ICMS/IPI (SPED)':1,'ICMS-ST — recolhimento':1,'DIME':1};
 function semIE(e,nome){return !!(e&&e.ie_desde&&mesSel<e.ie_desde&&IE_ITENS[nome]);}
-function filialSN(e,nome){if(!e||nome!=='PGDAS-D')return false;var R=regimeEfetivo(e);return /^Filial/.test(R)&&/Simples/.test(R);}
+var FIL_SN={'PGDAS-D':1,'DAS':1,'DCTFWeb (se retenções)':1};
+function filialSN(e,nome){if(!e||!FIL_SN[nome])return false;var R=regimeEfetivo(e);return /^Filial/.test(R)&&/Simples/.test(R);}
 function naoFaz(e,nome){return !!(e&&((e.nao_fed&&NAO_FED[nome])||(e.nao_dime&&nome==='DIME')||semIE(e,nome)||filialSN(e,nome)));}
 function motivoNaoFaz(e,nome){if(filialSN(e,nome))return 'ENVIADO NA MATRIZ';if(e.nao_dime&&nome==='DIME')return 'DIME DISPENSADA';if(semIE(e,nome))return 'SEM IE ATÉ '+e.ie_desde.slice(5)+'/'+e.ie_desde.slice(0,4);return 'NÃO FAZEMOS';}
 function getCardKeys(e,i){
